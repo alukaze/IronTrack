@@ -1,0 +1,15 @@
+{
+  "name": "Iron Homework",
+  "short_name": "Iron Homework",
+  "description": "A private, offline-first lifting homework tracker.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0d1014",
+  "theme_color": "#101418",
+  "orientation": "portrait",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
