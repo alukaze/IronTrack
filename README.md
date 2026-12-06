@@ -14,10 +14,12 @@ GitHub Pages is only the delivery path for the app files. Your plan, reps, and w
 
 ## Progression behavior
 
-- The first workout uses every listed weight for the configured back-off rep target, which defaults to 10.
-- After all baseline sets reach the target, every weight moves up by the configured jump, which defaults to 5.
-- The new heaviest set is a test set. The app asks you to log what you actually did.
-- If you log 5 reps, the next homework target becomes 6. It rises by one rep per completed workout until the back-off target is reached.
-- If the target is missed, it repeats next time. Once the target is reached, the app advances to the next weight jump.
+- The plan has three shared days: Push, Pull, and Legs. The cycle can repeat without maintaining duplicate day 4–6 plans.
+- Every exercise is tracked as Set 1, Set 2, Set 3.
+- Set 1 is the progression set. If its target is 7 reps and you complete at least 7 twice, it advances to 8 reps, then 9, then 10.
+- Sets 2 and 3 stay at the rep ceiling, which defaults to 10, and do not progress independently.
+- Once Set 1 reaches 10 reps twice, the next workout asks for one higher Set 1 weight. The old Set 1 weight becomes Set 2, and the old Set 2 weight becomes Set 3.
+- A newly added Set 1 weight is a test: log the reps you actually complete, and that becomes the new Set 1 target.
+- If Set 1 misses its target, that target repeats next time.
 
 All plan data and history are stored in the browser's local storage. Use Settings → Export backup before moving to another phone.
