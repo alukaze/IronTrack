@@ -1,4 +1,4 @@
-const CACHE_NAME = "iron-homework-cache-v6";
+const CACHE_NAME = "iron-homework-cache-v7";
 const APP_FILES = ["./", "./index.html", "./styles.css", "./app.js", "./manifest.webmanifest", "./icon.svg"];
 
 self.addEventListener("install", (event) => {

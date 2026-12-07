@@ -39,10 +39,12 @@ function defaultState() {
 
 function migrateExercise(exercise, baseReps) {
   const weights = Array.isArray(exercise.weights) ? exercise.weights : [];
+  const sessions = Math.max(0, Number(exercise.sessions) || 0);
+  const hasHistory = sessions > 0 || Boolean(exercise.lastCompletedAt);
   if (!Array.isArray(exercise.sets)) {
     exercise.sets = weights.map((weight, index) => ({
       weight: Number(weight),
-      target: index === 0 && exercise.topTarget !== null && exercise.topTarget !== undefined ? exercise.topTarget : baseReps,
+      target: hasHistory && index === 0 && exercise.topTarget !== null && exercise.topTarget !== undefined ? exercise.topTarget : hasHistory ? baseReps : null,
       successes: 0,
       needsWeight: exercise.stage === "needs-weight" && index === 0,
     }));
@@ -53,15 +55,22 @@ function migrateExercise(exercise, baseReps) {
     successes: Math.max(0, Number(set.successes) || 0),
     needsWeight: Boolean(set.needsWeight),
   }));
+  if (!hasHistory) {
+    exercise.sets.forEach((set) => {
+      set.target = null;
+      set.successes = 0;
+      set.needsWeight = false;
+    });
+  }
   exercise.needsWeight = Boolean(exercise.needsWeight || exercise.sets[0]?.needsWeight);
   if (exercise.sets[0]) exercise.sets[0].needsWeight = exercise.needsWeight;
   exercise.sets.slice(1).forEach((set) => {
-    set.target = baseReps;
+    if (set.target !== null) set.target = baseReps;
     set.successes = 0;
     set.needsWeight = false;
   });
   exercise.weights = exercise.sets.map((set) => set.weight);
-  exercise.sessions = Math.max(0, Number(exercise.sessions) || 0);
+  exercise.sessions = sessions;
   exercise.lastCompletedAt = exercise.lastCompletedAt || null;
   return exercise;
 }
@@ -109,7 +118,7 @@ function makeExercise(name, weights) {
     id: uid(),
     name: name.trim(),
     weights: parsedWeights,
-    sets: parsedWeights.map((weight) => ({ weight, target: state.baseReps, successes: 0, needsWeight: false })),
+    sets: parsedWeights.map((weight) => ({ weight, target: null, successes: 0, needsWeight: false })),
     needsWeight: false,
     sessions: 0,
     lastCompletedAt: null,
@@ -181,7 +190,7 @@ function renderSetup() {
             <div class="field full-width">
               <label for="setup-reps">Rep ceiling</label>
               <input class="input" id="setup-reps" name="baseReps" type="number" min="1" max="50" value="${state.baseReps}" />
-              <small>Each set progresses until it reaches this number twice, then the app asks for a higher weight.</small>
+              <small>After the baseline is logged, Set 1 advances by one rep after two successful sessions. Sets 2 and 3 stay at this number.</small>
             </div>
           </div>
           <label class="checkbox-row"><input type="checkbox" name="sample" checked /><span>Load a sample plan so I can see the flow immediately. I can edit or delete these exercises.</span></label>
@@ -243,7 +252,7 @@ function renderExercisePreview(exercise) {
   const plan = exercisePlan(exercise);
   const status = exercise.sessions === 0 ? "First run" : exercise.needsWeight ? "Set 1 ready for a higher weight" : "Set 1 progressing · Sets 2–3 stay at 10";
   const weightForm = exercise.needsWeight ? `<form class="next-weight-form" data-form="next-weight" data-id="${exercise.id}"><label class="sr-only" for="next-weight-${exercise.id}">Higher weight for set 1 of ${escapeHtml(exercise.name)}</label><span class="set-prompt-label">New Set 1 weight</span><input class="input" id="next-weight-${exercise.id}" name="weight" type="number" min="${Number(plan[0]?.weight || 0) + 0.5}" step="0.5" placeholder="Higher weight" required /><button class="secondary-button" type="submit">Add</button></form>` : "";
-  return `<article class="exercise-card"><div class="exercise-card-top"><div><h3>${escapeHtml(exercise.name)}</h3><p>${escapeHtml(status)} · ${exercise.sessions} logged</p></div><span class="tag">${plan.length} sets</span></div><div class="weight-track">${plan.map((set, index) => `<span class="weight-chip">Set ${index + 1} · <strong>${formatNumber(set.weight)}</strong> × ${index === 0 && set.target === null ? "log" : set.target}</span>`).join("")}</div>${weightForm}</article>`;
+  return `<article class="exercise-card"><div class="exercise-card-top"><div><h3>${escapeHtml(exercise.name)}</h3><p>${escapeHtml(status)} · ${exercise.sessions} logged</p></div><span class="tag">${plan.length} sets</span></div><div class="weight-track">${plan.map((set, index) => `<span class="weight-chip">Set ${index + 1} · <strong>${formatNumber(set.weight)}</strong> × ${set.target === null ? "log" : set.target}</span>`).join("")}</div>${weightForm}</article>`;
 }
 
 function renderPlan() {
@@ -293,7 +302,7 @@ function renderWorkout() {
 function renderWorkoutExercise(exercise) {
   const plan = exercisePlan(exercise);
   const previous = workoutDraft.entries[exercise.id] || [];
-  return `<section class="workout-exercise"><div class="workout-exercise-head"><div><h2>${escapeHtml(exercise.name)}</h2><p class="workout-exercise-note">${exercise.sessions === 0 ? "Establish the baseline." : "Set 1 progresses; Sets 2 and 3 stay at the rep ceiling."}</p></div><span class="tag">${exercise.sessions === 0 ? "Baseline" : "Progress"}</span></div>${plan.map((set, index) => `<label class="set-row"><span class="set-number">SET ${index + 1}</span><span class="set-prescription"><strong>${formatNumber(set.weight)} lb</strong><span>${index === 0 && set.target === null ? "Log reps" : `Target ${set.target} reps`}</span></span><input class="reps-input" type="number" min="0" max="999" inputmode="numeric" placeholder="reps" value="${previous[index] ?? ""}" data-reps="true" data-exercise="${exercise.id}" data-set="${index}" aria-label="Reps for ${escapeHtml(exercise.name)} set ${index + 1}" /></label>`).join("")}</section>`;
+  return `<section class="workout-exercise"><div class="workout-exercise-head"><div><h2>${escapeHtml(exercise.name)}</h2><p class="workout-exercise-note">${exercise.sessions === 0 ? "Log each baseline set once." : "Set 1 progresses; Sets 2 and 3 stay at the rep ceiling."}</p></div><span class="tag">${exercise.sessions === 0 ? "Baseline" : "Progress"}</span></div>${plan.map((set, index) => `<label class="set-row"><span class="set-number">SET ${index + 1}</span><span class="set-prescription"><strong>${formatNumber(set.weight)} lb</strong><span>${set.target === null ? "Log reps" : `Target ${set.target} reps`}</span></span><span class="reps-entry"><input class="reps-input" type="number" min="0" max="999" inputmode="numeric" placeholder="reps" value="${previous[index] ?? ""}" data-reps="true" data-exercise="${exercise.id}" data-set="${index}" aria-label="Reps for ${escapeHtml(exercise.name)} set ${index + 1}" /><button class="max-button" type="button" data-action="set-max" data-exercise="${exercise.id}" data-set="${index}" aria-label="Set ${escapeHtml(exercise.name)} set ${index + 1} to 10 reps">Max</button></span></label>`).join("")}</section>`;
 }
 
 function renderSummary() {
@@ -331,23 +340,24 @@ function advanceExercise(exercise, reps) {
 
   exercise.sets.slice(1).forEach((set, index) => {
     const actual = Number(reps[index + 1]);
+    const wasUnlogged = set.target === null;
     set.target = state.baseReps;
     set.successes = 0;
     set.needsWeight = false;
     feedback.push({
       set: index + 2,
-      reps: `${actual}/${state.baseReps}`,
-      tone: actual >= state.baseReps ? "neutral" : "bad",
-      detail: actual >= state.baseReps ? "No change" : "Target not reached — no change",
+      reps: wasUnlogged ? String(actual) : `${actual}/${state.baseReps}`,
+      tone: actual > state.baseReps ? "blue" : wasUnlogged || actual >= state.baseReps ? "neutral" : "bad",
+      detail: wasUnlogged && actual <= state.baseReps ? `Baseline logged — target is ${state.baseReps} next time` : actual >= state.baseReps ? "No change" : "Target not reached — no change",
     });
   });
 
   if (!set1) return { notes: ["No Set 1 assigned."], feedback };
   if (set1.target === null) {
     if (set1Actual > 0) {
-      set1.target = set1Actual;
+      set1.target = Math.min(state.baseReps, set1Actual);
       set1.successes = 1;
-      feedback.unshift({ set: 1, reps: String(set1Actual), tone: "good", detail: `Completed — ${set1.successes}/2; repeat to earn ${Math.min(state.baseReps, set1Actual + 1)}` });
+      feedback.unshift({ set: 1, reps: `${set1Actual}/${set1.target}`, tone: "good", detail: `Completed — ${set1.successes}/2; repeat to earn ${Math.min(state.baseReps, set1.target + 1)}` });
     } else {
       set1.target = 1;
       set1.successes = 0;
@@ -361,9 +371,16 @@ function advanceExercise(exercise, reps) {
     return { notes, feedback };
   }
 
-  set1.successes += 1;
+  const previousTarget = set1.target;
+  if (set1Actual > previousTarget) {
+    set1.target = Math.min(state.baseReps, set1Actual);
+    set1.successes = 1;
+  } else {
+    set1.successes += 1;
+  }
   if (set1.successes < 2) {
-    feedback.unshift({ set: 1, reps: `${set1Actual}/${set1.target}`, tone: "good", detail: `Completed — ${set1.successes}/2` });
+    const jumpNote = set1.target !== previousTarget ? `; target is now ${set1.target}` : "";
+    feedback.unshift({ set: 1, reps: `${set1Actual}/${set1.target}`, tone: "good", detail: `Completed — ${set1.successes}/2${jumpNote}` });
     return { notes, feedback };
   }
 
@@ -455,6 +472,11 @@ document.addEventListener("click", (event) => {
   if (action === "start-workout") { startWorkout(); return; }
   if (action === "cancel-workout") { workoutDraft = null; view = "home"; render(); return; }
   if (action === "complete-workout") { completeWorkout(); return; }
+  if (action === "set-max") {
+    const input = [...document.querySelectorAll("[data-reps]")].find((candidate) => candidate.dataset.exercise === trigger.dataset.exercise && candidate.dataset.set === trigger.dataset.set);
+    if (input) { input.value = "10"; input.focus(); }
+    return;
+  }
   if (action === "back-home") { view = "home"; render(); return; }
   if (action === "delete-exercise") {
     if (!window.confirm("Delete this exercise from the plan?")) return;
@@ -516,9 +538,9 @@ document.addEventListener("submit", (event) => {
     const oldSets = exercisePlan(exercise);
     exercise.sets = weights.map((weight, index) => ({
       weight,
-      target: oldSets[index]?.target ?? state.baseReps,
-      successes: oldSets[index]?.successes ?? 0,
-      needsWeight: oldSets[index]?.needsWeight ?? false,
+      target: oldSets[index] && Number(oldSets[index].weight) === Number(weight) ? oldSets[index].target : null,
+      successes: oldSets[index] && Number(oldSets[index].weight) === Number(weight) ? oldSets[index].successes : 0,
+      needsWeight: oldSets[index] && Number(oldSets[index].weight) === Number(weight) ? oldSets[index].needsWeight : false,
     }));
     exercise.weights = exercise.sets.map((set) => set.weight);
     saveState(); render(); return;
